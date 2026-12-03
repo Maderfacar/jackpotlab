@@ -15,7 +15,7 @@ const cells = computed(() => props.items.map(x => (props.pad && x !== '' ? Strin
 </script>
 
 <template>
-  <span class="inline-flex whitespace-nowrap"><template
+  <span class="inline-flex flex-wrap"><template
     v-for="(c, i) in cells"
     :key="i"
   ><span
