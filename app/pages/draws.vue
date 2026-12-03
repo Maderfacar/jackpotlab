@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * 開獎號碼（2026-12-03 改版，使用者拍板）：
- * - 拿掉「各期獎號列表」分頁與內容；只留隔期狀態、獎號關聯、尾數三個分頁（不再藏在「顯示原始分析」開關後面）。
+ * - 拿掉「各期獎號列表」分頁與內容；分頁：隔期狀態、值分組、獎號關聯、尾數（不再藏在「顯示原始分析」開關後面）。
+ * - 值分組：隔期格依目前的值 0、1、2…分組，列出各格剩下的獎號（與隔期狀態同一份資料）。
  * - 三個表都不出現左右捲動或格子內捲動；手機每列改成兩行。
  * - 點欄位標題換排法；一開始顯示前 20 列，其餘按「顯示全部」展開。
  */
@@ -19,7 +20,7 @@ definePageMeta({
   title: '開獎號碼'
 })
 
-type SubTabValue = 'periods' | 'relations' | 'tails'
+type SubTabValue = 'periods' | 'values' | 'relations' | 'tails'
 
 const gameId = ref<StoredGameId>('lotto539')
 const subTab = ref<SubTabValue>('periods')
@@ -40,6 +41,7 @@ const tabs = TAB_ORDER.map(id => ({
 
 const subTabItems: Array<{ label: string, value: SubTabValue }> = [
   { label: '隔期狀態', value: 'periods' },
+  { label: '值分組', value: 'values' },
   { label: '獎號關聯', value: 'relations' },
   { label: '尾數', value: 'tails' }
 ]
@@ -228,7 +230,7 @@ const tailsRows = computed<TailRow[]>(() => {
 })
 
 const isEmpty = computed(() => {
-  if (subTab.value === 'periods') return periodsRows.value.length === 0
+  if (subTab.value === 'periods' || subTab.value === 'values') return periodsRows.value.length === 0
   if (subTab.value === 'relations') return relationsRows.value.length === 0
   return tailsRows.value.length === 0
 })
@@ -392,6 +394,10 @@ const noteOpen = ref(false)
         :average="periodsAverage"
         :show-date-red="showDateRed"
         :raw-term="rawTerm"
+      />
+      <DrawsValueGroupsTable
+        v-else-if="subTab === 'values'"
+        :rows="periodsRows"
       />
       <DrawsRelationsTable
         v-else-if="subTab === 'relations'"
