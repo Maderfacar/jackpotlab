@@ -3,6 +3,7 @@
  * 開獎號碼（2026-12-03 改版，使用者拍板）：
  * - 拿掉「各期獎號列表」分頁與內容；分頁：隔期狀態、值分組、獎號關聯、尾數（不再藏在「顯示原始分析」開關後面）。
  * - 值分組：隔期格依目前的值 0、1、2…分組，列出各格剩下的獎號（與隔期狀態同一份資料）。
+ *   下面再列前 10 期：開出的號碼各自的值，點開看那期開獎前的值盤面（2026-12-04）。
  * - 三個表都不出現左右捲動或格子內捲動；手機每列改成兩行。
  * - 點欄位標題換排法；一開始顯示前 20 列，其餘按「顯示全部」展開。
  */
@@ -15,6 +16,7 @@ import {
   defaultD, defaultN, clampD, clampN, averageOfCsvFirst
 } from '~/utils/analysis'
 import { monthDay, shortTerm, type TailRow } from '~/utils/draws-format'
+import { groupByValue, pastBoards } from '~/utils/value-groups'
 
 definePageMeta({
   title: '開獎號碼'
@@ -81,6 +83,8 @@ function saveDN(g: StoredGameId, d: number, n: number) {
 // ---------- Analysis state ----------
 
 const analysisState = shallowRef<AnalysisState | null>(null)
+/** 這次灌入的開獎紀錄（舊→新），用來重算前 10 期當時的值盤面 */
+const analysisInputs = shallowRef<AnalysisDrawInput[]>([])
 const analysisLoading = ref(false)
 const analysisError = ref<string | null>(null)
 
@@ -109,6 +113,7 @@ async function hydrateAnalysis() {
       }
     })
 
+    analysisInputs.value = inputs
     const cached = loadState(g, n)
     if (cached && cached.lastProcessedTerm != null) {
       const last = cached.lastProcessedTerm
@@ -214,6 +219,13 @@ const latest = computed<HistoryEntry | null>(() => analysisState.value?.history.
 
 const periodsRows = computed(() => analysisState.value?.periods ?? [])
 const periodsAverage = computed(() => averageOfCsvFirst(periodsRows.value))
+const valueGroups = computed(() => groupByValue(periodsRows.value))
+
+/** 值分組「前 10 期」：只在打開值分組分頁時才算 */
+const PAST_BOARDS = 10
+const recentBoards = computed(() => (subTab.value === 'values'
+  ? pastBoards(gameId.value, rangeN.value, analysisInputs.value, PAST_BOARDS)
+  : []))
 
 const relationsRows = computed(() => {
   const h = analysisState.value?.history ?? []
@@ -384,6 +396,37 @@ const noteOpen = ref(false)
       <p>{{ analysisLoading ? '分析資料載入中…' : '資料不足' }}</p>
     </div>
 
+    <div
+      v-else-if="subTab === 'values'"
+      class="space-y-6"
+    >
+      <UCard :ui="{ root: 'overflow-hidden', header: 'px-3 py-2.5 sm:px-3', body: 'p-0 sm:p-0' }">
+        <template #header>
+          <p class="text-sm font-semibold">
+            目前的值盤面<span
+              v-if="latest"
+              class="ml-2 font-normal text-muted"
+            >第 {{ shortTerm(latest.issue, rawTerm) }} 期開完</span>
+          </p>
+        </template>
+        <DrawsValueGroupsTable :groups="valueGroups" />
+      </UCard>
+      <UCard
+        v-if="recentBoards.length > 0"
+        :ui="{ root: 'overflow-hidden', header: 'px-3 py-2.5 sm:px-3', body: 'p-0 sm:p-0' }"
+      >
+        <template #header>
+          <p class="text-sm font-semibold">
+            前 {{ recentBoards.length }} 期<span class="ml-2 font-normal text-muted">開出的號碼各自的值；點一期展開那期開獎前的值盤面</span>
+          </p>
+        </template>
+        <DrawsPastBoards
+          :boards="recentBoards"
+          :raw-term="rawTerm"
+        />
+      </UCard>
+    </div>
+
     <UCard
       v-else
       :ui="{ root: 'overflow-hidden', body: 'p-0 sm:p-0' }"
@@ -394,10 +437,6 @@ const noteOpen = ref(false)
         :average="periodsAverage"
         :show-date-red="showDateRed"
         :raw-term="rawTerm"
-      />
-      <DrawsValueGroupsTable
-        v-else-if="subTab === 'values'"
-        :rows="periodsRows"
       />
       <DrawsRelationsTable
         v-else-if="subTab === 'relations'"
